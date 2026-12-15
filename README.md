@@ -77,32 +77,51 @@ Open [Vite on port 5173](http://localhost:5173). Both Vite and Nginx forward `/a
 
 ## Tests and code quality
 
+### Continuous integration
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) checks pull requests and pushes to `main`. It covers linting, formatting, database migrations, PostgreSQL tests, coverage, Docker builds and Playwright browser tests.
+
+An account billing restriction prevented the jobs in [this run](https://github.com/phatjustin/pmd/actions/runs/49477263093) from starting. You can run the checks locally with the commands below.
+
+**Local results for `79c6c41`**
+
+- All 19 backend tests passed with 98% statement coverage on Python 3.14 and SQLite. Ruff lint and formatting checks passed.
+- ESLint, Prettier, TypeScript and the Vite production build passed on Node.js 22.
+- Compose configuration validation passed. The Docker builds, PostgreSQL 17 tests and Playwright suite remain unverified.
+
 ### Backend
 
-Run these commands from `backend/`.
+For a quick check with SQLite in memory, run these commands from `backend/`.
 
 ```sh
-uv run pytest --cov=app --cov-report=term-missing
+uv sync --locked
 uv run ruff check .
 uv run ruff format --check .
+uv run pytest --cov=app --cov-report=term-missing --cov-report=xml
 ```
 
-The default suite uses SQLite in memory for database tests. CI runs the same tests against PostgreSQL 17. To reproduce that locally, start the Compose database and run the following from the repository root. Run the first line only once per database volume.
+### PostgreSQL and Docker
+
+To run the suite on PostgreSQL 17 with Python 3.13, start in the repository root. These commands use the default database credentials and work with custom host ports. Skip the `createdb` line if this volume already has a `pmd_test` database.
 
 ```sh
-docker compose exec db createdb -U pmd pmd_test
-cd backend
-export TEST_DATABASE_URL=postgresql+asyncpg://pmd:pmd@localhost:5432/pmd_test
-DATABASE_URL="$TEST_DATABASE_URL" uv run alembic upgrade head
-uv run pytest --cov=app --cov-report=term-missing
-unset TEST_DATABASE_URL
+docker compose config --quiet
+docker compose up --build --wait --wait-timeout 150
+docker compose exec -T db createdb -U pmd pmd_test
+docker compose exec -T backend sh -ec '
+  export DATABASE_URL=postgresql+asyncpg://pmd:pmd@db:5432/pmd_test
+  export TEST_DATABASE_URL="$DATABASE_URL"
+  uv run alembic upgrade head
+  uv run alembic check
+  uv run pytest --cov=app --cov-report=term-missing --cov-report=xml
+'
 ```
 
-Tests require a dedicated database ending in `_test` and roll back each test's changes.
+Tests require a dedicated PostgreSQL database ending in `_test` and roll back each test's changes. Leave the services running for the browser tests.
 
 ### Frontend and browser tests
 
-Start the full application with `make up`. In another terminal, run these commands from `frontend/`.
+Run these commands from `frontend/` using Node.js 24. Only the last command needs the running application.
 
 ```sh
 npm ci
@@ -154,7 +173,7 @@ See the [API guide](docs/API.md) for endpoints, example requests and error handl
 
 1. **API tests.** Pytest and HTTPX cover validation, CRUD, query parameters, note ownership, summary updates and repeatable seeding.
 2. **End-to-end tests.** Playwright exercises the main patient workflow, validation and network failures in desktop and mobile Chromium.
-3. **CI/CD configuration.** [GitHub Actions](.github/workflows/ci.yml) runs linting, formatting checks, PostgreSQL tests, coverage reporting, production builds and browser tests on pull requests and pushes to `main`. Failures retain screenshots and traces. The workflow stops before deployment.
+3. **[Continuous integration](#continuous-integration).** The workflow saves backend coverage reports and collects screenshots and traces when browser tests fail. Deployment is outside the scope of this project.
 
 ## Future improvements
 
