@@ -1,5 +1,7 @@
 # Patient Management Dashboard
 
+[![CI status on main](https://github.com/phatjustin/pmd/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/phatjustin/pmd/actions/workflows/ci.yml)
+
 PMD stands for **Patient Management Dashboard**. It gives staff at a medical practice one place to search patient records, update profiles and add clinical notes. The dashboard shows recent visits and patient counts by status. Before a visit, staff can review a patient’s conditions, allergies and past notes in a single summary.
 
 On first startup, PMD loads demo data for 150 fictional patients, including 300 clinical notes.
@@ -79,15 +81,13 @@ Open [Vite on port 5173](http://localhost:5173). Both Vite and Nginx forward `/a
 
 ### Continuous integration
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) checks pull requests and pushes to `main`. It covers linting, formatting, database migrations, PostgreSQL tests, coverage, Docker builds and Playwright browser tests.
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs three jobs on pull requests and pushes to `main`.
 
-An account billing restriction prevented the jobs in [this run](https://github.com/phatjustin/pmd/actions/runs/49477263093) from starting. You can run the checks locally with the commands below.
+- **Backend** checks linting and formatting with Ruff, applies and checks Alembic migrations on PostgreSQL 17, then runs pytest with coverage.
+- **Frontend** runs ESLint, Prettier and TypeScript checks, then builds the production app with Vite.
+- **Browser** builds and starts the full stack with Docker Compose, then runs Playwright tests in desktop and mobile Chromium.
 
-**Local results for `79c6c41`**
-
-- All 19 backend tests passed with 98% statement coverage on Python 3.14 and SQLite. Ruff lint and formatting checks passed.
-- ESLint, Prettier, TypeScript and the Vite production build passed on Node.js 22.
-- Compose configuration validation passed. The Docker builds, PostgreSQL 17 tests and Playwright suite remain unverified.
+All three jobs [passed on `c78e3b5`](https://github.com/phatjustin/pmd/actions/runs/49482369531). The local SQLite run passed all 19 backend tests with 98% statement coverage.
 
 ### Backend
 
